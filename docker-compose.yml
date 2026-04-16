@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - netfix-net
+    environment:
+      - VITE_API_URL=http://localhost:5000/api
+
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "5000:5000"
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - netfix-net
+    environment:
+      - PORT=5000
+      - MONGO_URI=mongodb://mongodb:27017/netfix
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - JWT_SECRET=supersecret123
+
+  worker:
+    build:
+      context: ./worker
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - netfix-net
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017/netfix
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+
+  mongodb:
+    image: mongo:6.0
+    ports:
+      - "27017:27017"
+    networks:
+      - netfix-net
+    volumes:
+      - netfix-mongo-data:/data/db
+
+  redis:
+    image: redis:7.0-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - netfix-net
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - netfix-net
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards
+    networks:
+      - netfix-net
+    depends_on:
+      - prometheus
+
+networks:
+  netfix-net:
+    driver: bridge
+
+volumes:
+  netfix-mongo-data:
